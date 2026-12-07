@@ -61,23 +61,21 @@ sets no client-side capability flag.
 
 | Skill | Description |
 |---|---|
-| `datahub-sql-workflow` | Write SQL grounded in verified catalog metadata |
 | `datahub-setup` | Verify and troubleshoot the connection |
 
-Search, lineage and data-quality procedures come from the DataHub MCP server
+Search, lineage, data-quality and SQL procedures come from the DataHub MCP server
 itself: its `list_datahub_skills` tool lists the skills your DataHub serves and
 returns any of them on request. They change with the server's tools, so this
 plugin does not ship its own copies.
 
-These are the public base template skills — deliberately basic, and equivalent to
-what is already published in
+`datahub-setup` is the public base template skill — deliberately basic, and
+equivalent to what is already published in
 [datahub-project/datahub-skills](https://github.com/datahub-project/datahub-skills).
 
 Skills are both model-invoked and user-invocable, so natural language reaches
 them and so does an explicit call:
 
 ```
-/datahub-cloud:datahub-sql-workflow Write a query for monthly active users by region
 /datahub-cloud:datahub-setup Test my DataHub Cloud connection
 ```
 
@@ -115,13 +113,6 @@ One filter gotcha, documented in the `search` tool's filter docs: `tag`, `domain
 (`urn:li:tag:PII`), not display names. A display name returns zero results
 silently rather than erroring, so resolve the name to a URN first.
 `entity_type`, `platform` and `env` take plain values.
-
-## Evals
-
-`evals/` holds one suite, grounded SQL, for the `datahub-sql-workflow` skill. It
-has a prompt, mocked MCP responses, and three graders: that the skill fired, that
-the right MCP tool was called, and an LLM judgement on response quality. Results
-are gitignored.
 
 ## Manifests
 
