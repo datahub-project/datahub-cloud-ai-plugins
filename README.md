@@ -61,11 +61,13 @@ sets no client-side capability flag.
 
 | Skill | Description |
 |---|---|
-| `datahub-search` | Find datasets, dashboards, owners, tags and domains |
-| `datahub-lineage` | Trace upstream/downstream flow and assess blast radius |
-| `datahub-quality` | Check assertions, freshness, volume and health |
 | `datahub-sql-workflow` | Write SQL grounded in verified catalog metadata |
 | `datahub-setup` | Verify and troubleshoot the connection |
+
+Search, lineage and data-quality procedures come from the DataHub MCP server
+itself: its `list_datahub_skills` tool lists the skills your DataHub serves and
+returns any of them on request. They change with the server's tools, so this
+plugin does not ship its own copies.
 
 These are the public base template skills — deliberately basic, and equivalent to
 what is already published in
@@ -75,22 +77,19 @@ Skills are both model-invoked and user-invocable, so natural language reaches
 them and so does an explicit call:
 
 ```
-/datahub-cloud:datahub-search Find all Snowflake tables tagged PII in the Finance domain
-/datahub-cloud:datahub-lineage What does the orders table feed into downstream?
-/datahub-cloud:datahub-quality Show failing data quality checks for the revenue dataset
 /datahub-cloud:datahub-sql-workflow Write a query for monthly active users by region
 /datahub-cloud:datahub-setup Test my DataHub Cloud connection
 ```
 
 The `datahub-cloud:` prefix is optional where the name does not collide, so
-`/datahub-search` usually works too.
+`/datahub-setup` usually works too.
 
 There is no `commands/` directory. Every skill is user-invocable by default, so a
 command would have been a one-line wrapper over a skill you can already call — and
 commands are not a component type in Agent Plugins 1.0.0, so dropping them means
 all three clients see one identical surface.
 
-Natural language reaches the same skills directly:
+Natural language works too. These questions go to the MCP tools and the server's skills:
 
 > "Who owns the customer_dim table?"
 > "What would break if we deleted the orders dataset?"
@@ -111,7 +110,7 @@ Metadata writes — tags, glossary terms, owners, domains, descriptions — are
 available when your account has permission. The exact set depends on your DataHub
 version; run `/mcp` to see what resolved.
 
-One filter gotcha, documented in the search skill: `tag`, `domain`,
+One filter gotcha, documented in the `search` tool's filter docs: `tag`, `domain`,
 `glossary_term`, `owner` and `container` filters take **full URNs**
 (`urn:li:tag:PII`), not display names. A display name returns zero results
 silently rather than erroring, so resolve the name to a URN first.
@@ -119,10 +118,10 @@ silently rather than erroring, so resolve the name to a URN first.
 
 ## Evals
 
-`evals/` holds four suites — catalog search, upstream lineage, quality check, and
-grounded SQL — one per skill. Each has a prompt, mocked MCP responses, and three
-graders: that the skill fired, that the right MCP tool was called, and an LLM
-judgement on response quality. Results are gitignored.
+`evals/` holds one suite, grounded SQL, for the `datahub-sql-workflow` skill. It
+has a prompt, mocked MCP responses, and three graders: that the skill fired, that
+the right MCP tool was called, and an LLM judgement on response quality. Results
+are gitignored.
 
 ## Manifests
 
