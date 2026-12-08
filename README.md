@@ -66,7 +66,10 @@ sets no client-side capability flag.
 Search, lineage, data-quality and SQL procedures come from the DataHub MCP server
 itself: its `list_datahub_skills` tool lists the skills your DataHub serves and
 returns any of them on request. They change with the server's tools, so this
-plugin does not ship its own copies.
+plugin does not ship its own copies. Which skills you get depends on your DataHub
+version: older releases serve older skills, and some have no `list_datahub_skills`
+at all. The data-quality skill is served only where your DataHub has
+`DATA_QUALITY_TOOLS_ENABLED` on.
 
 `datahub-setup` is the public base template skill — deliberately basic, and
 equivalent to what is already published in
