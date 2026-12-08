@@ -114,6 +114,14 @@ def validate(root: Path, paths: list[Path], tag: str | None) -> tuple[str, str]:
                     f"Claude MCP server {server} references undeclared "
                     f"userConfig option {reference.group(1)}"
                 )
+            # Chat and Cowork use the DataHub directory connector. Cowork
+            # loads a user_config server only when the option has a default,
+            # so a default would add a second DataHub server there.
+            if "default" in user_config[reference.group(1)]:
+                raise ValueError(
+                    f"userConfig option {reference.group(1)} must not have a "
+                    "default; Cowork would load the bundled server with it"
+                )
         elif claude_url != config["url"]:
             raise ValueError(
                 f"MCP endpoint differs between configurations for {server}"

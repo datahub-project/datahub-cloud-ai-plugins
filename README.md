@@ -47,6 +47,27 @@ your tenant's endpoint, any `https://` URL ending in `/mcp`:
 Connecting straight to the tenant skips the gateway's tenant-selection screen.
 Change the value later in `/config`.
 
+**Claude chat and Cowork** don't prompt for plugin settings, so they connect
+through the **DataHub connector** in Claude's directory instead. An Owner adds
+the connector once for the organization and enters the tenant's MCP URL there.
+Members then connect with their own DataHub account. The plugin still provides
+the skills on both surfaces. The plugin's bundled `datahub` server is skipped
+there, by design:
+
+| Surface | Bundled server (`${user_config.datahub_mcp_url}`) | Where the MCP connection comes from |
+| --- | --- | --- |
+| Claude Code | Loads; prompts for the URL | The plugin setting |
+| Chat | Skipped, because the URL contains a `user_config` reference | The DataHub directory connector |
+| Cowork | Skipped, because the option has no default | The DataHub directory connector |
+
+Keep `datahub_mcp_url` without a `default`. With a default, Cowork would load the
+bundled server with that value alongside the organization's connector.
+`scripts/package.py` and the tests enforce this. See Claude's
+[plugin support by app](https://claude.com/docs/plugins/platform-support).
+
+Submit the plugin and the connector from the same organization in the directory
+portal so the two listings are paired.
+
 **Codex and other Agent Plugins clients** connect to the shared gateway at
 `https://mcp.datahub.com/mcp` by default. Agent Plugins 1.0.0 forbids substitution
 in remote MCP URLs, and Codex has no install-time prompt for one, so these

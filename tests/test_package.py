@@ -128,6 +128,17 @@ class PackageTests(unittest.TestCase):
         self.assertTrue(manifest["userConfig"]["datahub_mcp_url"]["required"])
         build(self.root, self.output)
 
+    def test_user_config_url_option_has_no_default(self):
+        # A default would make Cowork load the bundled server with that value
+        # instead of skipping it in favor of the organization's connector.
+        manifest = json.loads((self.root / ".claude-plugin/plugin.json").read_text())
+        manifest["userConfig"]["datahub_mcp_url"]["default"] = (
+            "https://mcp.datahub.com/mcp"
+        )
+        (self.root / ".claude-plugin/plugin.json").write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "must not have a default"):
+            build(self.root, self.output)
+
     def test_undeclared_user_config_reference(self):
         self.edit_manifest(
             ".mcp.json",
