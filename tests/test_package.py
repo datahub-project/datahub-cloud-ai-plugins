@@ -33,7 +33,7 @@ class PackageTests(unittest.TestCase):
     def test_complete_zip_excludes_local_and_development_files(self):
         for relative in (
             "skills/.DS_Store",
-            "skills/datahub-search/__pycache__/cached.pyc",
+            "skills/datahub-setup/__pycache__/cached.pyc",
             "evals/results/local.json",
             ".git/config",
             "dist/old.zip",
@@ -49,7 +49,7 @@ class PackageTests(unittest.TestCase):
             self.assertIn("datahub-cloud/mcp.json", names)
             self.assertIn("datahub-cloud/.claude-plugin/plugin.json", names)
             self.assertIn("datahub-cloud/.codex-plugin/plugin.json", names)
-            self.assertIn("datahub-cloud/skills/datahub-search/SKILL.md", names)
+            self.assertIn("datahub-cloud/skills/datahub-setup/SKILL.md", names)
             self.assertIn("datahub-cloud/.agents/plugins/marketplace.json", names)
             self.assertIn("datahub-cloud/assets/logo-square.svg", names)
             self.assertFalse(
