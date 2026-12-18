@@ -26,7 +26,6 @@ VERSION_PATTERN = re.compile(
     r"(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?",
     re.ASCII,
 )
-USER_CONFIG_REFERENCE = re.compile(r"\$\{user_config\.([A-Za-z_][A-Za-z0-9_]*)\}")
 
 
 def read_json(root: Path, relative: str) -> dict:
@@ -81,18 +80,25 @@ def validate(root: Path, paths: list[Path], tag: str | None) -> tuple[str, str]:
     if not any(plugin.get("name") == name for plugin in marketplace["plugins"]):
         raise ValueError("The local marketplace must include the portable plugin")
 
-    portable_mcp = read_json(root, "mcp.json")["mcpServers"]
     claude_mcp = read_json(root, ".mcp.json")["mcpServers"]
+    if claude_mcp.get("datahub") != {
+        "type": "http",
+        "url": "${user_config.datahub_mcp_url}",
+    }:
+        raise ValueError("Claude must use the configured DataHub MCP URL")
+    option = manifests[1].get("userConfig", {}).get("datahub_mcp_url", {})
+    if option.get("type") != "string" or option.get("required") is not True:
+        raise ValueError("Claude datahub_mcp_url must be a required string")
+    # A default would load a second server alongside the connector in Cowork.
+    if "default" in option:
+        raise ValueError("Claude datahub_mcp_url must not have a default")
+
+    portable_mcp = read_json(root, "mcp.json")["mcpServers"]
     codex_mcp = read_json(root, ".codex-plugin/mcp.json")["mcpServers"]
-    if (
-        not portable_mcp
-        or portable_mcp.keys() != claude_mcp.keys()
-        or portable_mcp.keys() != codex_mcp.keys()
-    ):
+    if not (portable_mcp.keys() == codex_mcp.keys() == claude_mcp.keys()):
         raise ValueError(
             "Portable and client MCP configurations must name the same servers"
         )
-    user_config = manifests[1].get("userConfig", {})
     for server, config in portable_mcp.items():
         if config.get("type") != "streamable-http" or not config.get(
             "url", ""
@@ -101,28 +107,6 @@ def validate(root: Path, paths: list[Path], tag: str | None) -> tuple[str, str]:
                 f"Portable MCP server {server} must use streamable-http and HTTPS"
             )
         if codex_mcp[server].get("url") != config["url"]:
-            raise ValueError(
-                f"MCP endpoint differs between configurations for {server}"
-            )
-        # Claude Code substitutes an admin-entered URL from userConfig; every
-        # other client keeps the portable endpoint.
-        claude_url = claude_mcp[server].get("url", "")
-        reference = USER_CONFIG_REFERENCE.fullmatch(claude_url)
-        if reference:
-            if reference.group(1) not in user_config:
-                raise ValueError(
-                    f"Claude MCP server {server} references undeclared "
-                    f"userConfig option {reference.group(1)}"
-                )
-            # Chat and Cowork use the DataHub directory connector. Cowork
-            # loads a user_config server only when the option has a default,
-            # so a default would add a second DataHub server there.
-            if "default" in user_config[reference.group(1)]:
-                raise ValueError(
-                    f"userConfig option {reference.group(1)} must not have a "
-                    "default; Cowork would load the bundled server with it"
-                )
-        elif claude_url != config["url"]:
             raise ValueError(
                 f"MCP endpoint differs between configurations for {server}"
             )

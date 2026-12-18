@@ -33,7 +33,7 @@ class PackageTests(unittest.TestCase):
     def test_complete_zip_excludes_local_and_development_files(self):
         for relative in (
             "skills/.DS_Store",
-            "skills/datahub-search/__pycache__/cached.pyc",
+            "skills/datahub-setup/__pycache__/cached.pyc",
             "evals/results/local.json",
             ".git/config",
             "dist/old.zip",
@@ -49,8 +49,7 @@ class PackageTests(unittest.TestCase):
             self.assertIn("datahub-cloud/mcp.json", names)
             self.assertIn("datahub-cloud/.claude-plugin/plugin.json", names)
             self.assertIn("datahub-cloud/.codex-plugin/plugin.json", names)
-            self.assertIn("datahub-cloud/.codex-plugin/mcp.json", names)
-            self.assertIn("datahub-cloud/skills/datahub-search/SKILL.md", names)
+            self.assertIn("datahub-cloud/skills/datahub-setup/SKILL.md", names)
             self.assertIn("datahub-cloud/.agents/plugins/marketplace.json", names)
             self.assertIn("datahub-cloud/assets/logo-square.svg", names)
             self.assertFalse(
@@ -104,49 +103,53 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing package asset"):
             build(self.root, self.output)
 
-    def test_endpoint_mismatch(self):
-        for relative in (".mcp.json", ".codex-plugin/mcp.json"):
-            with self.subTest(relative=relative):
-                original = (self.root / relative).read_text()
-                self.edit_manifest(
-                    relative,
-                    mcpServers={
-                        "datahub": {"type": "http", "url": "https://example.com/mcp"}
-                    },
-                )
-                with self.assertRaisesRegex(ValueError, "MCP endpoint differs"):
-                    build(self.root, self.output)
-                (self.root / relative).write_text(original)
+    def test_claude_endpoint_is_separate_from_gateway(self):
+        with ZipFile(build(self.root, self.output)) as package:
 
-    def test_claude_url_comes_from_user_config(self):
-        claude_mcp = json.loads((self.root / ".mcp.json").read_text())
-        self.assertEqual(
-            claude_mcp["mcpServers"]["datahub"]["url"],
-            "${user_config.datahub_mcp_url}",
-        )
-        manifest = json.loads((self.root / ".claude-plugin/plugin.json").read_text())
-        self.assertTrue(manifest["userConfig"]["datahub_mcp_url"]["required"])
-        build(self.root, self.output)
+            def datahub_server(path):
+                config = json.loads(package.read(f"datahub-cloud/{path}"))
+                return config["mcpServers"]["datahub"]
 
-    def test_user_config_url_option_has_no_default(self):
-        # A default would make Cowork load the bundled server with that value
-        # instead of skipping it in favor of the organization's connector.
-        manifest = json.loads((self.root / ".claude-plugin/plugin.json").read_text())
-        manifest["userConfig"]["datahub_mcp_url"]["default"] = (
-            "https://mcp.datahub.com/mcp"
+            self.assertEqual(
+                datahub_server(".mcp.json"),
+                {
+                    "type": "http",
+                    "url": "${user_config.datahub_mcp_url}",
+                },
+            )
+            codex = json.loads(package.read("datahub-cloud/.codex-plugin/plugin.json"))
+            gateway = datahub_server(codex["mcpServers"].removeprefix("./"))
+            self.assertEqual(gateway["url"], datahub_server("mcp.json")["url"])
+            self.assertEqual(gateway["oauth_resource"], "https://mcp.datahub.com")
+
+    def test_claude_rejects_fixed_gateway(self):
+        shutil.copyfile(self.root / ".codex-plugin/mcp.json", self.root / ".mcp.json")
+        with self.assertRaisesRegex(ValueError, "configured DataHub MCP URL"):
+            build(self.root, self.output)
+
+    def test_claude_requires_url_setting(self):
+        self.edit_manifest(".claude-plugin/plugin.json", userConfig={})
+        with self.assertRaisesRegex(ValueError, "required string"):
+            build(self.root, self.output)
+
+    def test_claude_url_has_no_default_for_cowork(self):
+        option = {
+            "type": "string",
+            "required": True,
+            "default": "https://mcp.datahub.com/mcp",
+        }
+        self.edit_manifest(
+            ".claude-plugin/plugin.json", userConfig={"datahub_mcp_url": option}
         )
-        (self.root / ".claude-plugin/plugin.json").write_text(json.dumps(manifest))
         with self.assertRaisesRegex(ValueError, "must not have a default"):
             build(self.root, self.output)
 
-    def test_undeclared_user_config_reference(self):
+    def test_endpoint_mismatch(self):
         self.edit_manifest(
-            ".mcp.json",
-            mcpServers={
-                "datahub": {"type": "http", "url": "${user_config.missing_option}"}
-            },
+            ".codex-plugin/mcp.json",
+            mcpServers={"datahub": {"type": "http", "url": "https://example.com/mcp"}},
         )
-        with self.assertRaisesRegex(ValueError, "undeclared userConfig option"):
+        with self.assertRaisesRegex(ValueError, "MCP endpoint differs"):
             build(self.root, self.output)
 
     def test_missing_skill(self):
