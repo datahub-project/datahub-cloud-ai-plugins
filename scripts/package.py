@@ -13,6 +13,7 @@ FILES = (
     *MANIFESTS,
     "mcp.json",
     ".mcp.json",
+    ".codex-plugin/mcp.json",
     ".agents/plugins/marketplace.json",
     "README.md",
     "assets-NOTICE.md",
@@ -79,9 +80,22 @@ def validate(root: Path, paths: list[Path], tag: str | None) -> tuple[str, str]:
     if not any(plugin.get("name") == name for plugin in marketplace["plugins"]):
         raise ValueError("The local marketplace must include the portable plugin")
 
+    claude_mcp = read_json(root, ".mcp.json")["mcpServers"]
+    if claude_mcp.get("datahub") != {
+        "type": "http",
+        "url": "${user_config.datahub_mcp_url}",
+    }:
+        raise ValueError("Claude must use the configured DataHub MCP URL")
+    option = manifests[1].get("userConfig", {}).get("datahub_mcp_url", {})
+    if option.get("type") != "string" or option.get("required") is not True:
+        raise ValueError("Claude datahub_mcp_url must be a required string")
+    # A default would load a second server alongside the connector in Cowork.
+    if "default" in option:
+        raise ValueError("Claude datahub_mcp_url must not have a default")
+
     portable_mcp = read_json(root, "mcp.json")["mcpServers"]
-    legacy_mcp = read_json(root, ".mcp.json")["mcpServers"]
-    if not portable_mcp or portable_mcp.keys() != legacy_mcp.keys():
+    codex_mcp = read_json(root, ".codex-plugin/mcp.json")["mcpServers"]
+    if not (portable_mcp.keys() == codex_mcp.keys() == claude_mcp.keys()):
         raise ValueError(
             "Portable and client MCP configurations must name the same servers"
         )
@@ -92,7 +106,7 @@ def validate(root: Path, paths: list[Path], tag: str | None) -> tuple[str, str]:
             raise ValueError(
                 f"Portable MCP server {server} must use streamable-http and HTTPS"
             )
-        if legacy_mcp[server].get("url") != config["url"]:
+        if codex_mcp[server].get("url") != config["url"]:
             raise ValueError(
                 f"MCP endpoint differs between configurations for {server}"
             )

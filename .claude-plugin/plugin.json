@@ -22,6 +22,7 @@
     "mcp",
     "data-engineering"
   ],
+  "privacyPolicyUrl": "https://datahub.com/privacy-policy/",
   "metadata": {
     "icon": "./assets/logo-square.svg",
     "iconWide": "./assets/logo.svg",
@@ -32,5 +33,13 @@
     "dataProcessingAgreementURL": "https://datahub.com/dpa/",
     "supportURL": "https://support.datahub.com/",
     "connectionRequirements": "A DataHub cloud account is required."
+  },
+  "userConfig": {
+    "datahub_mcp_url": {
+      "type": "string",
+      "title": "DataHub MCP URL",
+      "description": "Enter your tenant's HTTPS URL ending in /mcp, such as https://your-company.acryl.io/mcp. For the shared gateway, enter https://mcp.datahub.com/mcp.",
+      "required": true
+    }
   }
 }

@@ -103,9 +103,50 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing package asset"):
             build(self.root, self.output)
 
+    def test_claude_endpoint_is_separate_from_gateway(self):
+        with ZipFile(build(self.root, self.output)) as package:
+
+            def datahub_server(path):
+                config = json.loads(package.read(f"datahub-cloud/{path}"))
+                return config["mcpServers"]["datahub"]
+
+            self.assertEqual(
+                datahub_server(".mcp.json"),
+                {
+                    "type": "http",
+                    "url": "${user_config.datahub_mcp_url}",
+                },
+            )
+            codex = json.loads(package.read("datahub-cloud/.codex-plugin/plugin.json"))
+            gateway = datahub_server(codex["mcpServers"].removeprefix("./"))
+            self.assertEqual(gateway["url"], datahub_server("mcp.json")["url"])
+            self.assertEqual(gateway["oauth_resource"], "https://mcp.datahub.com")
+
+    def test_claude_rejects_fixed_gateway(self):
+        shutil.copyfile(self.root / ".codex-plugin/mcp.json", self.root / ".mcp.json")
+        with self.assertRaisesRegex(ValueError, "configured DataHub MCP URL"):
+            build(self.root, self.output)
+
+    def test_claude_requires_url_setting(self):
+        self.edit_manifest(".claude-plugin/plugin.json", userConfig={})
+        with self.assertRaisesRegex(ValueError, "required string"):
+            build(self.root, self.output)
+
+    def test_claude_url_has_no_default_for_cowork(self):
+        option = {
+            "type": "string",
+            "required": True,
+            "default": "https://mcp.datahub.com/mcp",
+        }
+        self.edit_manifest(
+            ".claude-plugin/plugin.json", userConfig={"datahub_mcp_url": option}
+        )
+        with self.assertRaisesRegex(ValueError, "must not have a default"):
+            build(self.root, self.output)
+
     def test_endpoint_mismatch(self):
         self.edit_manifest(
-            ".mcp.json",
+            ".codex-plugin/mcp.json",
             mcpServers={"datahub": {"type": "http", "url": "https://example.com/mcp"}},
         )
         with self.assertRaisesRegex(ValueError, "MCP endpoint differs"):

@@ -31,31 +31,24 @@ codex plugin add datahub-cloud@datahub-cloud-ai-plugins
 
 ## Authentication
 
-The plugin connects to `https://mcp.datahub.com/mcp` over **OAuth 2.0 with dynamic
-client registration** — no tokens, tenant URLs or environment variables, and no
-credentials in the repo.
+Sign in with your DataHub Cloud account through OAuth. You don't need a token
+or environment variables. DataHub controls which tools and data you can access.
 
-Sign in once, from a session:
+**Claude Code** asks for a **DataHub MCP URL** when you enable the plugin.
+Enter your tenant's HTTPS URL ending in `/mcp`, such as
+`https://your-company.acryl.io/mcp` or `https://your-company.datahub.com/mcp`.
+This skips the gateway's tenant picker. If your organization uses the shared
+gateway, enter `https://mcp.datahub.com/mcp`. Open `/mcp` to sign in and
+`/config` to change the URL later.
 
-```
-/mcp
-```
+**Claude chat and Cowork** use the DataHub connector. On Team and Enterprise
+plans, an owner adds the connector for the organization. Each member then
+connects their DataHub account. The plugin provides the setup skill.
 
-or from the shell:
-
-```bash
-claude mcp login datahub
-```
-
-The endpoint answers an unauthenticated request with `401` and a
-`www-authenticate: Bearer resource_metadata="…"` pointer to its protected-resource
-metadata (RFC 9728), advertising `openid` and `datahub:account` scopes plus a
-`registration_endpoint`, so a conformant client registers itself with no
-pre-shared client ID. A `401` before you sign in is expected, not a fault.
-
-**A DataHub Cloud account is required.** Tool availability and read/write
-permissions follow the account you sign in as, governed by DataHub — this plugin
-sets no client-side capability flag.
+Other clients continue to connect through `https://mcp.datahub.com/mcp`.
+The gateway supports OAuth 2.0 with dynamic client registration. Before sign-in,
+a `401` response is expected. Its `WWW-Authenticate` header points the client
+to the protected resource metadata (RFC 9728).
 
 ## Skills
 
@@ -124,7 +117,7 @@ One plugin, described to three clients:
 | Manifest | Read by | MCP config |
 | --- | --- | --- |
 | `.claude-plugin/plugin.json` | Claude Code | `.mcp.json` |
-| `.codex-plugin/plugin.json` | Codex | `.mcp.json` (this one declares `skills`) |
+| `.codex-plugin/plugin.json` | Codex | `.codex-plugin/mcp.json` |
 | `plugin.json` | Agent Plugins 1.0.0 clients | `mcp.json` |
 
 They repeat the same identity — name, version, description, author, license,
@@ -134,16 +127,16 @@ the `.codex-plugin/plugin.json` interface is a compatibility fallback. Keep thos
 two interface blocks in sync. Claude Code's `metadata` block is free-form and it
 does not read it.
 
-The two MCP configs use different transport labels. `.mcp.json` uses
-`"type": "http"` and declares the OAuth resource for Claude Code. The portable
-`mcp.json` uses `"type": "streamable-http"`, as required by the Agent Plugins
-schema. Both point to the same DataHub endpoint.
+Claude Code reads `${user_config.datahub_mcp_url}` from `.mcp.json`.
+Keep the setting required and omit its default so that
+[chat and Cowork skip the bundled server](https://claude.com/docs/plugins/platform-support)
+and use the connector. The two gateway configs retain their existing transport
+labels, `http` in `.codex-plugin/mcp.json` and `streamable-http` in `mcp.json`.
 
 Two things worth knowing when editing by hand:
 
-- **`claude plugin validate` never reads `.mcp.json`.** It validates the plugin
-  manifest only, so a broken MCP config passes validation silently. Check the
-  server actually connects with `/mcp`.
+- **Check the connection with `/mcp`.** Manifest validation can't verify that
+  the tenant URL is reachable or that sign-in works.
 - **The primary icon must stay 1:1.** Anthropic's MCP Directory submission
   requires a square SVG; `assets/logo-square.svg` is the square one and
   `assets/logo.svg` is the wide original.

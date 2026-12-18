@@ -21,7 +21,7 @@
     "data-engineering"
   ],
   "skills": "./skills",
-  "mcpServers": "./.mcp.json",
+  "mcpServers": "./.codex-plugin/mcp.json",
   "interface": {
     "displayName": "DataHub Cloud",
     "shortDescription": "Trustworthy Data & Context",

@@ -17,7 +17,11 @@ Help users verify and troubleshoot their DataHub Cloud connection via the MCP se
 
 ## How the connection works
 
-This plugin connects to DataHub Cloud via the MCP server at `https://mcp.datahub.com/mcp`. Authentication is handled automatically via OAuth — no tokens or environment variables needed.
+DataHub uses OAuth. No tokens or environment variables are needed.
+
+- **Claude Code** uses the **DataHub MCP URL** in `/config`. Enter the tenant's HTTPS endpoint ending in `/mcp`, such as `https://your-company.acryl.io/mcp`, or the shared gateway `https://mcp.datahub.com/mcp`. Sign in with `/mcp`.
+- **Claude chat and Cowork** use the DataHub connector. If the tools are missing, check that the connector is available and the user has connected their DataHub account.
+- Other clients use the shared gateway at `https://mcp.datahub.com/mcp`.
 
 ## Verification workflow
 
@@ -32,7 +36,7 @@ This plugin connects to DataHub Cloud via the MCP server at `https://mcp.datahub
 
    | `get_me` | `search` | Diagnosis |
    | --- | --- | --- |
-   | fails | — | Not connected or not authenticated — sign in with `/mcp` |
+   | fails | — | Check the connection and complete OAuth sign-in in the client |
    | works | returns results | Working normally |
    | works | returns nothing | Connected, but the account may lack read access |
 3. **Confirm a known entity resolves** — `get_entities(urns=["urn:li:corpuser:datahub"])`.
@@ -49,7 +53,8 @@ This plugin connects to DataHub Cloud via the MCP server at `https://mcp.datahub
 |---|---|---|
 | 401 Unauthorized | OAuth session expired | Re-authenticate via the MCP OAuth flow |
 | 403 Forbidden | Insufficient permissions | Contact your DataHub admin |
-| Connection timeout | Network can't reach mcp.datahub.com | Check firewall or VPN settings |
+| Claude Code fails to connect after setup | Incorrect endpoint | Check that **DataHub MCP URL** in `/config` starts with `https://` and ends in `/mcp` |
+| Connection timeout | Network can't reach the MCP endpoint | Check firewall or VPN settings |
 | Empty results, new instance | No metadata ingested yet | Normal — not a fault. Confirm with the DataHub admin before debugging further |
 | Empty results, established instance | Auth works but permissions are limited | Contact your DataHub admin to expand access |
 
